@@ -12,9 +12,9 @@ from soniox.client import SonioxClient
 def create_app(**kwargs) -> Callable:
     load_dotenv()
 
-    model_path = kwargs.get("model_path", "")
+    model_path = kwargs.get("model_path", "stt-async-v6")
 
-    print("Initializing Soniox client")
+    print(f"Initializing Soniox client, model: {model_path}")
 
     api_key = os.environ["SONIOX_API_KEY"]
     client = SonioxClient(api_key=api_key)
@@ -34,6 +34,7 @@ def create_app(**kwargs) -> Callable:
             start_time = time.time()
             result = client.stt.transcribe_and_wait_with_tokens(
                 file=wav_buffer,
+                model=model_path,
                 delete_after=True,
             )
             transcription_time = time.time() - start_time
