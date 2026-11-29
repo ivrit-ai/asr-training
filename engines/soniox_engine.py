@@ -12,9 +12,9 @@ from soniox.client import SonioxClient
 def create_app(**kwargs) -> Callable:
     load_dotenv()
 
-    model_path = kwargs.get("model_path", "stt-async-v6")
+    model_path = kwargs["model_path"]
 
-    print(f"Initializing Soniox client, model: {model_path}")
+    print("Initializing Soniox client")
 
     api_key = os.environ["SONIOX_API_KEY"]
     client = SonioxClient(api_key=api_key)
