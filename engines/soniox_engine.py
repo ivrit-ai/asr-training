@@ -47,12 +47,21 @@ def create_app(**kwargs) -> Callable:
             print(f"Exception calling Soniox API: {e}")
             raise e
 
-    @retry(tries=3, delay=1, backoff=2)
+    # Long backoff: short clips can hit the real-time requests-per-minute limit (429).
+    @retry(tries=8, delay=2, backoff=2, max_delay=60)
     def transcribe_one_realtime(entry):
         pcm = io.BytesIO()
         soundfile.write(pcm, entry["audio"]["array"], entry["audio"]["sampling_rate"], format="RAW", subtype="PCM_16")
         pcm = pcm.getvalue()
-        chunks = (pcm[i : i + 4096] for i in range(0, len(pcm), 4096))
+        chunk_bytes = entry["audio"]["sampling_rate"] // 10 * 2  # 100 ms
+
+        def paced_chunks():
+            # Real-time models need audio at real-time speed; sending faster stalls the connection.
+            start = time.monotonic()
+            for n, i in enumerate(range(0, len(pcm), chunk_bytes)):
+                time.sleep(max(0.0, start + n / 10 - time.monotonic()))
+                yield pcm[i : i + chunk_bytes]
+
         config = RealtimeSTTConfig(
             model=model_path,
             audio_format="pcm_s16le",
@@ -64,13 +73,15 @@ def create_app(**kwargs) -> Callable:
             start_time = time.time()
             tokens = []
             with client.realtime.stt.connect(config=config) as session:
-                threading.Thread(target=session.send_bytes, args=(chunks,), daemon=True).start()
+                threading.Thread(target=session.send_bytes, args=(paced_chunks(),), daemon=True).start()
                 for event in session.receive_events():
                     if event.error_code is not None:
                         raise RuntimeError(f"{event.error_code}: {event.error_message}")
                     tokens.extend(token.text for token in event.tokens if token.is_final)
                     if event.finished:
                         break
+                else:
+                    raise RuntimeError("Session closed before finishing")
             transcription_time = time.time() - start_time
 
             return "".join(tokens), transcription_time
