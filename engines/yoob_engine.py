@@ -3,29 +3,22 @@ import os
 import time
 from typing import Callable
 
-import requests
 import soundfile
 from dotenv import load_dotenv
-from retry import retry
+from openai import OpenAI
 
-API_URL = "https://tts-api.yoob.com/v1/audio/transcriptions"
-
-
-class RetryableError(Exception):
-    pass
+BASE_URL = "https://tts-api.yoob.com/v1"
 
 
 def create_app(**kwargs) -> Callable:
     load_dotenv()
 
-    model_path = kwargs.get("model_path") or "yoob-asr-pro-v1"
+    model_path = kwargs["model_path"]
 
     print("Initializing Yoob ASR client, model_path: ", model_path)
 
-    session = requests.Session()
-    session.headers["Authorization"] = "Bearer " + os.environ["YOOB_API_KEY"]
+    api_key = os.environ["YOOB_API_KEY"]
 
-    @retry(RetryableError, tries=6, delay=2, backoff=2)
     def transcribe_one(entry):
         wav_buffer = io.BytesIO()
         soundfile.write(
@@ -36,24 +29,21 @@ def create_app(**kwargs) -> Callable:
         )
         wav_buffer.seek(0)
 
-        start_time = time.time()
-        try:
-            r = session.post(
-                API_URL,
-                files={"file": ("audio.wav", wav_buffer, "audio/wav")},
-                data={"model": model_path, "language": "he", "response_format": "json"},
-                timeout=900,
-            )
-        except requests.RequestException as e:
-            print(f"Exception calling Yoob ASR API: {e}")
-            raise RetryableError(str(e))
-        transcription_time = time.time() - start_time
+        client = OpenAI(base_url=BASE_URL, api_key=api_key, max_retries=0)
 
-        if r.status_code == 429 or r.status_code >= 500:
-            print(f"Yoob ASR API returned {r.status_code}, retrying")
-            raise RetryableError(f"http {r.status_code}")
-        r.raise_for_status()
-        return (r.json().get("text") or "").strip(), transcription_time
+        try:
+            start_time = time.time()
+            response = client.audio.transcriptions.create(
+                model=model_path,
+                file=("audio.wav", wav_buffer, "audio/wav"),
+                language="he",
+            )
+            transcription_time = time.time() - start_time
+
+            return response.text.strip(), transcription_time
+        except Exception as e:
+            print(f"Exception calling Yoob ASR API: {e}")
+            raise e
 
     def transcribe(entries):
         if not isinstance(entries, list):
