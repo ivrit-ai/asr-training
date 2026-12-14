@@ -35,4 +35,9 @@ def create_app(**kwargs) -> Callable:
             print(f"Exception calling ElevenLabs API: {e}")
             raise e
 
-    return transcribe 
+    def transcribe_batch(entries):
+        if not isinstance(entries, list):
+            entries = [entries]
+        return [transcribe(entry) for entry in entries]
+
+    return transcribe_batch

@@ -32,10 +32,12 @@ def create_app(**kwargs) -> Callable:
         try:
             # Call OpenAI's Whisper API
             start_time = time.time()
+            # gpt-transcribe takes a list of language hints ("languages"); older models take "language".
+            language_args = {"languages": ["he"]} if model_path.startswith("gpt-transcribe") else {"language": "he"}
             response = client.audio.transcriptions.create(
                 model=model_path,
                 file=("audio.mp3", mp3_buffer, "audio/mpeg"),
-                language="he"  # Specify Hebrew language
+                **language_args,
             )
             transcription_time = time.time() - start_time
             return response.text, transcription_time
@@ -43,4 +45,9 @@ def create_app(**kwargs) -> Callable:
             print(f"Exception calling OpenAI Whisper API: {e}")
             raise e
 
-    return transcribe 
+    def transcribe_batch(entries):
+        if not isinstance(entries, list):
+            entries = [entries]
+        return [transcribe(entry) for entry in entries]
+
+    return transcribe_batch

@@ -30,6 +30,29 @@ Other engines include:
 
 The above are not yet documented but feel free to look at the code on how to run them.
 
+### Commercial APIs and audio LLMs
+
+| Engine file | `--model` examples | Credentials |
+| --- | --- | --- |
+| `assemblyai_engine.py` | `assemblyai-stt-3-7`, `universal-2` | `ASSEMBLYAI_API_KEY` |
+| `speechmatics_engine.py` | `enhanced`, `standard`, `melia-1` | `SPEECHMATICS_API_KEY` |
+| `azure_fast_transcription_engine.py` | `fast`, `llm-speech`, `MAI-Transcribe-2.5` | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_ENDPOINT` |
+| `google_chirp3_engine.py` | `chirp_3` | `GOOGLE_CLOUD_PROJECT` + ADC, `CHIRP3_GCS_BUCKET` for clips over 55 s |
+| `gemini_engine.py` | `gemini-3.5-transcribe`, `gemini-3.8-flash@he` | `GEMINI_API_KEY` |
+| `openai_api_engine.py` | `gpt-transcribe`, `whisper-1` | `OPENAI_API_KEY` |
+| `openai_audio_llm_engine.py` | `gpt-audio-1.5@he` | `OPENAI_API_KEY` |
+| `elevenlabs_engine.py` | `scribe_v3` | `ELEVENLABS_API_KEY` |
+
+For general audio LLMs (Gemini Flash, gpt-audio) the part after `@` picks the prompt: `empty` (audio only), `en` or `he`.
+Run all three and report the mean and the range; sampling settings are left at each vendor's defaults.
+
+### Open models outside the default environment
+
+- `nemo_engine.py`: NeMo checkpoints (a Hugging Face id or a local `.nemo` file). Needs `nemo_toolkit[asr]`.
+- `transformers_pipeline_engine.py`: any `automatic-speech-recognition` pipeline model, e.g. TDT or CTC ports. Some need a newer `transformers` than the pinned one.
+
+Run these in a separate environment so they don't disturb the pinned versions in `requirements.txt`.
+
 ## Datasets in the suite
 
 The following datasets are part of the evaluation suite:

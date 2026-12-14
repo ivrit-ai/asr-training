@@ -39,3 +39,7 @@ optimum[exporters]
 onnx
 onnxruntime
 sherpa-onnx
+assemblyai
+speechmatics-batch
+google-genai
+requests
