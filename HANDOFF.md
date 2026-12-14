@@ -65,10 +65,38 @@ only with stub SDKs (list contract, parameters passed). Not verified against the
 3. For audio LLMs, run all three prompt variants and look for refusals, translation into English, or repeated text.
 4. Add a small unit test per engine with a mocked client (list in, list of `(str, float)` out).
 
+## Decision 2026-12-14: move evaluation to its own repo
+
+Yanir decided the benchmark code should leave asr-training and live in a new repo
+(working name `ivrit-ai/hebrew-asr-bench`). The static leaderboard page only reads its results files.
+Do this before the smoke tests, so testing and the first PR happen in the new repo.
+
+What moves (self-contained, no imports from the training code):
+- `evaluate_model.py` (includes `HebrewTextNormalizer`, keep it byte-for-byte so old and new WER stay comparable)
+- `run_bench.py`
+- `engines/` (all of it, including this branch's work)
+- `examples/audio.opus` if useful for a tiny local smoke test
+- the evaluation part of `README.md` (run_bench usage, dataset table, engine table)
+
+What stays in asr-training: training, merging, dataset creation and preprocessing scripts.
+In asr-training, replace the moved files with a pointer in README to the new repo (separate PR there).
+
+Suggested layout of the new repo:
+- `hebrew_asr_bench/` or flat scripts, as you prefer; keep the `--engine path` interface so existing commands still work
+- `datasets.yaml` (or keep the list in `run_bench.py`) with the five current sets, plus Common Voice and the cleaned FLEURS-he / CV-he once they are published as versioned HF datasets
+- `results/<model>/<dataset>.csv` per run, plus one `results/summary.json` that the leaderboard page reads (model, engine, category: open / commercial / audio-LLM, prompt variant, WER per set with bootstrap 95% CI, date, dataset version)
+- dependency groups instead of one pinned file: `core` (datasets, jiwer, pandas, openai-whisper normalizer, hebrew), `api` (vendor SDKs), `nemo`, `hf-new` (newer transformers); NeMo and new transformers in separate envs
+- CI: unit tests with mocked clients for every engine; no real API calls in CI
+
+Keeping history (optional): `git filter-repo --path evaluate_model.py --path run_bench.py --path engines/`
+on a fresh clone of asr-training at this branch, then push that as the new repo's main.
+
 ## Next steps
 
+- [ ] Create the new repo and move the evaluation code (section above)
 - [ ] Run the smoke test above for each engine and fix what breaks
 - [ ] Check the list contract in the older engines listed above
 - [ ] Add mocked unit tests
 - [ ] Write VibeVoice and kol-stream engines if still wanted
-- [ ] Open a PR
+- [ ] Add results/summary.json export for the leaderboard page
+- [ ] Open a PR in the new repo, and a pointer PR in asr-training
